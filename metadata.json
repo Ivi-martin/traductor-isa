@@ -1,0 +1,6 @@
+{
+  "name": "MatronaVoz",
+  "description": "Traductor clínico instantáneo por voz y texto para matronas en español, inglés, francés y marroquí (darija), con detección automática de idioma, lectura en voz alta, historial y modo sin conexión.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
