@@ -799,6 +799,108 @@ export const CLINICAL_PHRASES: ClinicalPhrase[] = [
       },
     },
   },
+  {
+    id: 'triaje-9',
+    category: 'triaje',
+    es: 'No entiendo, ¿puedes repetirlo más despacio, por favor?',
+    translations: {
+      en: { text: 'I do not understand, could you repeat that more slowly please?' },
+      fr: { text: 'Je ne comprends pas, pouvez-vous répéter plus lentement s’il vous plaît ?' },
+      ary: {
+        text: 'ما فهمتش، عافاك عاودي بشوية.',
+        transliteration: 'Ma fhemtsh, afak awdi b-shwiya.',
+      },
+      ar: {
+        text: 'لم أفهم، هل يمكنكِ التكرار ببطء من فضلكِ؟',
+        transliteration: 'Lam afham, hal yumkinuki at-tikrar bibut min fadliki?',
+      },
+    },
+  },
+  {
+    id: 'dolor-8',
+    category: 'dolor',
+    es: 'Me duele mucho, no aguanto más el dolor.',
+    translations: {
+      en: { text: 'It hurts a lot, I cannot bear the pain anymore.' },
+      fr: { text: 'J’ai très mal, je ne supporte plus la douleur.' },
+      ary: {
+        text: 'كيضرني بزاف، ما بقيتش قادة نصبر على الحريق.',
+        transliteration: 'Kay-derrni bezzaf, ma bqitsh qadda n-sber ala l-hriq.',
+      },
+      ar: {
+        text: 'أشعر بألم شديد جدًا، لم أعد أتحمل الألم.',
+        transliteration: 'Ashuru bi-alamin shadidin jiddan, lam aud atahammalu al-alam.',
+      },
+    },
+  },
+  {
+    id: 'parto-9',
+    category: 'parto',
+    es: 'Quiero la epidural, por favor.',
+    translations: {
+      en: { text: 'I would like the epidural, please.' },
+      fr: { text: 'Je voudrais la péridurale, s’il vous plaît.' },
+      ary: {
+        text: 'عافاك بغيت إبرة الظهر.',
+        transliteration: 'Afak bghit ibra d-dher.',
+      },
+      ar: {
+        text: 'أريد إبرة الظهر من فضلكِ.',
+        transliteration: 'Uridu ibrata ad-dhahri min fadliki.',
+      },
+    },
+  },
+  {
+    id: 'parto-10',
+    category: 'parto',
+    es: 'Tengo ganas de empujar.',
+    translations: {
+      en: { text: 'I feel the urge to push.' },
+      fr: { text: 'J’ai envie de pousser.' },
+      ary: {
+        text: 'حاسة براسي خاصني نزحم.',
+        transliteration: 'Hassa b-rasi khassni n-zehhem.',
+      },
+      ar: {
+        text: 'أشعر برغبة في الدفع.',
+        transliteration: 'Ashuru biraghbatin fi ad-daf.',
+      },
+    },
+  },
+  {
+    id: 'pos-7',
+    category: 'posparto',
+    es: 'Necesito ir al baño y tengo mucha sed.',
+    translations: {
+      en: { text: 'I need to go to the bathroom and I am very thirsty.' },
+      fr: { text: 'J’ai besoin d’aller aux toilettes et j’ai très soif.' },
+      ary: {
+        text: 'خاصني نمشي للطواليط وفييا العطش بزاف.',
+        transliteration: 'Khassni n-mshi l-twalit w fiya l-atesh bezzaf.',
+      },
+      ar: {
+        text: 'أحتاج للذهاب إلى الحمام وأشعر بعطش شديد.',
+        transliteration: 'Ahtaju lidh-dhahab ila al-hammam wa ashuru biatashin shadid.',
+      },
+    },
+  },
+  {
+    id: 'acomp-7',
+    category: 'acompanante',
+    es: '¿Cuánto falta aproximadamente y está bien mi mujer?',
+    translations: {
+      en: { text: 'Roughly how much longer will it take, and is my wife okay?' },
+      fr: { text: 'Combien de temps reste-t-il environ et est-ce que ma femme va bien ?' },
+      ary: {
+        text: 'شحال تقريبا باقي والوقت وواش مرتي بخير؟',
+        transliteration: 'Sh-hal taqriban baqi d-l-weqt w wash merti b-khir?',
+      },
+      ar: {
+        text: 'كم تبقى من الوقت تقريبًا وهل زوجتي بخير؟',
+        transliteration: 'Kam tabaqqa min al-waqt taqriban wa hal zawjati bikhayr?',
+      },
+    },
+  },
 ];
 
 // Bilingual clinical vocabulary per language for offline free-text fallback & glossary lookup

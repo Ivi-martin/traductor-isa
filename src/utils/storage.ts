@@ -1,16 +1,19 @@
 import type {
   AppSettings,
   ConversationSession,
+  LanguageCode,
   OfflineLanguagePack,
   PatientLanguageCode,
+  SpeakerRole,
 } from '../types/translator.ts';
 
 const DB_NAME = 'matronavoz_db';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 const STORE_PACKS = 'offline_packs';
 const STORE_CONVERSATIONS = 'conversations';
 const STORE_TTS = 'tts_cache';
 const STORE_SETTINGS = 'settings';
+const STORE_TRANSLATIONS = 'translation_cache';
 
 const SETTINGS_KEY = 'app_settings';
 
@@ -20,6 +23,18 @@ export const DEFAULT_SETTINGS: AppSettings = {
   autoSpeak: false,
   forcedOfflineMode: false,
 };
+
+export interface CachedTranslationEntry {
+  key: string;
+  detectedLanguage: LanguageCode;
+  targetLanguage: LanguageCode;
+  speakerRole: SpeakerRole;
+  originalText: string;
+  translatedText: string;
+  transliteration?: string;
+  clinicalNote?: string;
+  savedAt: number;
+}
 
 function openDb(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -41,6 +56,9 @@ function openDb(): Promise<IDBDatabase> {
       }
       if (!db.objectStoreNames.contains(STORE_SETTINGS)) {
         db.createObjectStore(STORE_SETTINGS, { keyPath: 'key' });
+      }
+      if (!db.objectStoreNames.contains(STORE_TRANSLATIONS)) {
+        db.createObjectStore(STORE_TRANSLATIONS, { keyPath: 'key' });
       }
     };
     request.onsuccess = () => resolve(request.result);
@@ -163,6 +181,47 @@ export async function saveCachedTtsAudio(
   try {
     await withStore(STORE_TTS, 'readwrite', (s) =>
       s.put({ key, audioBase64, mimeType, savedAt: Date.now() })
+    );
+  } catch {
+    // non-fatal cache write
+  }
+}
+
+function makeTranslationCacheKey(
+  patientLang: PatientLanguageCode,
+  sourceLang: LanguageCode | 'auto',
+  text: string
+): string {
+  return `${patientLang}::${sourceLang}::${text.trim().toLowerCase()}`;
+}
+
+export async function getCachedTranslation(
+  patientLang: PatientLanguageCode,
+  sourceLang: LanguageCode | 'auto',
+  text: string
+): Promise<CachedTranslationEntry | null> {
+  try {
+    const key = makeTranslationCacheKey(patientLang, sourceLang, text);
+    const row = await withStore<CachedTranslationEntry | undefined>(
+      STORE_TRANSLATIONS,
+      'readonly',
+      (s) => s.get(key)
+    );
+    return row || null;
+  } catch {
+    return null;
+  }
+}
+
+export async function saveCachedTranslation(
+  patientLang: PatientLanguageCode,
+  sourceLang: LanguageCode | 'auto',
+  entry: Omit<CachedTranslationEntry, 'key' | 'savedAt'>
+): Promise<void> {
+  try {
+    const key = makeTranslationCacheKey(patientLang, sourceLang, entry.originalText);
+    await withStore(STORE_TRANSLATIONS, 'readwrite', (s) =>
+      s.put({ ...entry, key, savedAt: Date.now() })
     );
   } catch {
     // non-fatal cache write

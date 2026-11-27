@@ -5,7 +5,7 @@ import { OfflineLanguagesView } from './components/OfflineLanguagesView.tsx';
 import { PhrasebookView } from './components/PhrasebookView.tsx';
 import { TopBar, type ActiveTab } from './components/TopBar.tsx';
 import { TranslatorView } from './components/TranslatorView.tsx';
-import { LANGUAGES } from './data/clinicalData.ts';
+import { buildOfflinePack, LANGUAGES } from './data/clinicalData.ts';
 import { useOnlineStatus } from './hooks/useOnlineStatus.ts';
 import type {
   AppSettings,
@@ -53,6 +53,7 @@ export default function App() {
   >({} as Record<PatientLanguageCode, OfflineLanguagePack>);
   const [sessions, setSessions] = useState<ConversationSession[]>([]);
   const [activeSessionId, setActiveSessionId] = useState<string>('');
+  const [hasBackend, setHasBackend] = useState<boolean>(true);
   const [isReady, setIsReady] = useState(false);
 
   useEffect(() => {
@@ -64,7 +65,21 @@ export default function App() {
         getAllConversations(),
       ]);
 
+      let backendAvailable = false;
+      if (navigator.onLine) {
+        try {
+          const healthRes = await fetch('./api/health', { cache: 'no-store' });
+          if (healthRes.ok) {
+            const healthJson = (await healthRes.json()) as { ok?: boolean };
+            backendAvailable = Boolean(healthJson.ok);
+          }
+        } catch {
+          backendAvailable = false;
+        }
+      }
+
       if (!mounted) return;
+      setHasBackend(backendAvailable);
       setSettings(loadedSettings);
       setOfflinePacks(loadedPacks);
 
@@ -93,7 +108,7 @@ export default function App() {
   }, [sessions, activeSessionId, settings.preferredPatientLang]);
 
   const patientLang = activeSession.patientLang;
-  const isOfflineMode = !isNetworkOnline || settings.forcedOfflineMode;
+  const isOfflineMode = !isNetworkOnline || settings.forcedOfflineMode || !hasBackend;
   const downloadedCount = Object.keys(offlinePacks).length;
 
   const handleUpdateSettings = (partial: Partial<AppSettings>) => {
@@ -221,14 +236,23 @@ export default function App() {
   };
 
   const handleDownloadPack = async (lang: PatientLanguageCode) => {
-    const res = await fetch(`/api/offline-packs/${lang}`);
-    if (!res.ok) {
-      throw new Error('Error al descargar el paquete de idioma desde el servidor.');
+    let pack: OfflineLanguagePack | null = null;
+    if (hasBackend && isNetworkOnline) {
+      try {
+        const res = await fetch(`./api/offline-packs/${lang}`);
+        if (res.ok) {
+          pack = (await res.json()) as OfflineLanguagePack;
+        }
+      } catch {
+        pack = null;
+      }
     }
-    const pack = (await res.json()) as OfflineLanguagePack;
+    if (!pack) {
+      pack = buildOfflinePack(lang);
+    }
     pack.downloadedAt = Date.now();
     await saveOfflinePack(pack);
-    setOfflinePacks((prev) => ({ ...prev, [lang]: pack }));
+    setOfflinePacks((prev) => ({ ...prev, [lang]: pack! }));
   };
 
   const handleDeletePack = async (lang: PatientLanguageCode) => {
@@ -269,6 +293,7 @@ export default function App() {
             onAddMessage={handleAddMessage}
             onNewSession={handleNewSession}
             isOfflineMode={isOfflineMode}
+            hasBackend={hasBackend}
             offlinePacks={offlinePacks}
             autoSpeak={settings.autoSpeak}
             onGoToLanguages={() => setActiveTab('idiomas')}
@@ -300,6 +325,7 @@ export default function App() {
             offlinePacks={offlinePacks}
             settings={settings}
             isNetworkOnline={isNetworkOnline}
+            hasBackend={hasBackend}
             onDownloadPack={handleDownloadPack}
             onDeletePack={handleDeletePack}
             onUpdateSettings={handleUpdateSettings}

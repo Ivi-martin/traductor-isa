@@ -2,12 +2,17 @@ import React, { useState } from 'react';
 import {
   CheckCircle2,
   Download,
+  FileDown,
   Trash2,
   Volume2,
   Wifi,
   WifiOff,
 } from 'lucide-react';
-import { getOfflinePackSummaries, LANGUAGES } from '../data/clinicalData.ts';
+import {
+  getOfflinePackSummaries,
+  LANGUAGES,
+  PATIENT_LANGUAGE_CODES,
+} from '../data/clinicalData.ts';
 import type {
   AppSettings,
   OfflineLanguagePack,
@@ -19,6 +24,7 @@ interface OfflineLanguagesViewProps {
   offlinePacks: Record<PatientLanguageCode, OfflineLanguagePack>;
   settings: AppSettings;
   isNetworkOnline: boolean;
+  hasBackend: boolean;
   onDownloadPack: (lang: PatientLanguageCode) => Promise<void>;
   onDeletePack: (lang: PatientLanguageCode) => Promise<void>;
   onUpdateSettings: (partial: Partial<AppSettings>) => void;
@@ -28,14 +34,17 @@ export const OfflineLanguagesView: React.FC<OfflineLanguagesViewProps> = ({
   offlinePacks,
   settings,
   isNetworkOnline,
+  hasBackend,
   onDownloadPack,
   onDeletePack,
   onUpdateSettings,
 }) => {
   const [downloadingLang, setDownloadingLang] = useState<PatientLanguageCode | null>(null);
+  const [downloadingAll, setDownloadingAll] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const summaries = getOfflinePackSummaries();
+  const downloadedCount = Object.keys(offlinePacks).length;
 
   const formatKb = (bytes: number) => `${Math.max(1, Math.round(bytes / 1024))} KB`;
 
@@ -53,6 +62,34 @@ export const OfflineLanguagesView: React.FC<OfflineLanguagesViewProps> = ({
     } finally {
       setDownloadingLang(null);
     }
+  };
+
+  const handleDownloadAll = async () => {
+    setErrorMsg(null);
+    setDownloadingAll(true);
+    try {
+      for (const lang of PATIENT_LANGUAGE_CODES) {
+        await onDownloadPack(lang);
+      }
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error
+          ? err.message
+          : 'No se pudieron descargar todos los diccionarios.'
+      );
+    } finally {
+      setDownloadingAll(false);
+    }
+  };
+
+  const handleExportJson = (pack: OfflineLanguagePack) => {
+    const blob = new Blob([JSON.stringify(pack, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `matronavoz-diccionario-${pack.lang}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
   };
 
   return (
@@ -138,9 +175,30 @@ export const OfflineLanguagesView: React.FC<OfflineLanguagesViewProps> = ({
 
         {/* Downloadable Language Packs */}
         <section className="space-y-3">
-          <h2 className="font-display text-base font-bold text-slate-900">
-            Paquetes de idiomas sin conexión
-          </h2>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 className="font-display text-base font-bold text-slate-900">
+                Diccionarios clínicos sin conexión
+              </h2>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Aceleran las traducciones al instante (0 ms) y permiten trabajar sin cobertura móvil.
+              </p>
+            </div>
+
+            {downloadedCount < summaries.length && (
+              <button
+                type="button"
+                disabled={downloadingAll || (!isNetworkOnline && hasBackend)}
+                onClick={() => void handleDownloadAll()}
+                className="min-h-[44px] px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:bg-slate-300 text-white text-xs font-semibold flex items-center justify-center gap-2 whitespace-nowrap shrink-0 transition-colors"
+              >
+                <Download className="w-4 h-4" />
+                <span>
+                  {downloadingAll ? 'Descargando todos...' : 'Descargar los 4 idiomas'}
+                </span>
+              </button>
+            )}
+          </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
             {summaries.map((summary) => {
@@ -197,7 +255,7 @@ export const OfflineLanguagesView: React.FC<OfflineLanguagesViewProps> = ({
                       <>
                         <button
                           type="button"
-                          disabled={isDownloading || !isNetworkOnline}
+                          disabled={isDownloading || (!isNetworkOnline && hasBackend)}
                           onClick={() => void handleDownload(summary.lang)}
                           className="flex-1 min-h-[44px] px-3 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 disabled:opacity-50 text-slate-700 text-xs font-medium flex items-center justify-center gap-1.5"
                         >
@@ -206,23 +264,32 @@ export const OfflineLanguagesView: React.FC<OfflineLanguagesViewProps> = ({
                         </button>
                         <button
                           type="button"
+                          onClick={() => handleExportJson(downloaded)}
+                          title="Exportar diccionario JSON"
+                          className="min-h-[44px] px-3 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-medium flex items-center justify-center gap-1.5"
+                        >
+                          <FileDown className="w-4 h-4" />
+                          <span>JSON</span>
+                        </button>
+                        <button
+                          type="button"
                           onClick={() => void onDeletePack(summary.lang)}
-                          className="min-h-[44px] px-3 py-2 rounded-xl border border-slate-200 hover:bg-red-50 hover:border-red-200 hover:text-red-700 text-slate-600 text-xs font-medium flex items-center gap-1.5"
+                          aria-label={`Eliminar diccionario ${summary.nameEs}`}
+                          className="min-h-[44px] min-w-[44px] px-3 py-2 rounded-xl border border-slate-200 hover:bg-red-50 hover:border-red-200 hover:text-red-700 text-slate-600 text-xs font-medium flex items-center justify-center gap-1.5"
                         >
                           <Trash2 className="w-4 h-4" />
-                          <span>Eliminar</span>
                         </button>
                       </>
                     ) : (
                       <button
                         type="button"
-                        disabled={isDownloading || !isNetworkOnline}
+                        disabled={isDownloading || (!isNetworkOnline && hasBackend)}
                         onClick={() => void handleDownload(summary.lang)}
                         className="w-full min-h-[44px] px-4 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 disabled:bg-slate-300 text-white text-xs font-semibold flex items-center justify-center gap-2 transition-colors"
                       >
                         <Download className="w-4 h-4" />
                         <span>
-                          {!isNetworkOnline
+                          {!isNetworkOnline && hasBackend
                             ? 'Requiere conexión para descargar'
                             : isDownloading
                               ? 'Descargando paquete...'

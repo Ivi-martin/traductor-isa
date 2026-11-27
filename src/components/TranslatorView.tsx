@@ -11,7 +11,12 @@ import {
   WifiOff,
   X,
 } from 'lucide-react';
-import { CLINICAL_PHRASES, LANGUAGES, PATIENT_LANGUAGE_CODES } from '../data/clinicalData.ts';
+import {
+  buildOfflinePack,
+  CLINICAL_PHRASES,
+  LANGUAGES,
+  PATIENT_LANGUAGE_CODES,
+} from '../data/clinicalData.ts';
 import type {
   ConversationSession,
   LanguageCode,
@@ -20,7 +25,14 @@ import type {
   SpeakerRole,
   TranslationMessage,
 } from '../types/translator.ts';
-import { translateOfflineWithPack } from '../utils/offlineTranslator.ts';
+import {
+  translateOfflineWithPack,
+  tryInstantLocalMatch,
+} from '../utils/offlineTranslator.ts';
+import {
+  getCachedTranslation,
+  saveCachedTranslation,
+} from '../utils/storage.ts';
 import {
   blobToBase64,
   getSupportedAudioMimeType,
@@ -30,6 +42,7 @@ import {
   stopSpeaking,
 } from '../utils/speech.ts';
 import { FullscreenDisplayModal } from './FullscreenDisplayModal.tsx';
+import { PWAInstallButton } from './PWAInstallButton.tsx';
 
 interface TranslatorViewProps {
   session: ConversationSession;
@@ -38,6 +51,7 @@ interface TranslatorViewProps {
   onAddMessage: (msg: TranslationMessage) => void;
   onNewSession: () => void;
   isOfflineMode: boolean;
+  hasBackend: boolean;
   offlinePacks: Record<PatientLanguageCode, OfflineLanguagePack>;
   autoSpeak: boolean;
   onGoToLanguages: () => void;
@@ -54,6 +68,7 @@ export const TranslatorView: React.FC<TranslatorViewProps> = ({
   onAddMessage,
   onNewSession,
   isOfflineMode,
+  hasBackend,
   offlinePacks,
   autoSpeak,
   onGoToLanguages,
@@ -166,8 +181,58 @@ export const TranslatorView: React.FC<TranslatorViewProps> = ({
     const { sourceLang, speakerHint } = getEffectiveSourceAndSpeaker();
 
     try {
+      // 1. Instant local lookup in downloaded dictionary or local cache (0 ms)
+      const instantDictMatch = tryInstantLocalMatch({
+        text,
+        sourceLang,
+        preferredPatientLang: patientLang,
+        speakerHint,
+        pack: currentPack,
+      });
+
+      if (instantDictMatch) {
+        const msg: TranslationMessage = {
+          id: crypto.randomUUID(),
+          role: instantDictMatch.speakerRole,
+          originalText: instantDictMatch.originalText,
+          translatedText: instantDictMatch.translatedText,
+          transliteration: instantDictMatch.transliteration,
+          sourceLang: instantDictMatch.detectedLanguage,
+          targetLang: instantDictMatch.targetLanguage,
+          detectedAuto: sourceLang === 'auto',
+          isOffline: isOfflineMode,
+          offlineMatchType: 'exact',
+          clinicalNote: instantDictMatch.clinicalNote,
+          timestamp: Date.now(),
+        };
+        await dispatchTranslatedMessage(msg);
+        setInputText('');
+        return;
+      }
+
+      const cached = await getCachedTranslation(patientLang, sourceLang, text);
+      if (cached) {
+        const msg: TranslationMessage = {
+          id: crypto.randomUUID(),
+          role: cached.speakerRole,
+          originalText: cached.originalText,
+          translatedText: cached.translatedText,
+          transliteration: cached.transliteration,
+          sourceLang: cached.detectedLanguage,
+          targetLang: cached.targetLanguage,
+          detectedAuto: sourceLang === 'auto',
+          isOffline: isOfflineMode,
+          clinicalNote: cached.clinicalNote || 'Traducción instantánea desde caché local.',
+          timestamp: Date.now(),
+        };
+        await dispatchTranslatedMessage(msg);
+        setInputText('');
+        return;
+      }
+
       if (isOfflineMode) {
-        if (!currentPack) {
+        const effectivePack = currentPack || (!hasBackend ? buildOfflinePack(patientLang) : null);
+        if (!effectivePack) {
           setErrorMsg(
             `Estás sin conexión y el paquete de ${LANGUAGES[patientLang].nameEs} aún no está descargado.`
           );
@@ -180,7 +245,7 @@ export const TranslatorView: React.FC<TranslatorViewProps> = ({
           sourceLang,
           preferredPatientLang: patientLang,
           speakerHint,
-          pack: currentPack,
+          pack: effectivePack,
         });
 
         const msg: TranslationMessage = {
@@ -208,7 +273,7 @@ export const TranslatorView: React.FC<TranslatorViewProps> = ({
         text: m.originalText,
       }));
 
-      const res = await fetch('/api/translate', {
+      const res = await fetch('./api/translate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -234,6 +299,16 @@ export const TranslatorView: React.FC<TranslatorViewProps> = ({
       if (!res.ok) {
         throw new Error(data.error || 'No se pudo completar la traducción.');
       }
+
+      await saveCachedTranslation(patientLang, sourceLang, {
+        detectedLanguage: data.detectedLanguage,
+        targetLanguage: data.targetLanguage,
+        speakerRole: data.speakerRole,
+        originalText: data.originalText,
+        translatedText: data.translatedText,
+        transliteration: data.transliteration,
+        clinicalNote: data.clinicalNote,
+      });
 
       const msg: TranslationMessage = {
         id: crypto.randomUUID(),
@@ -328,7 +403,7 @@ export const TranslatorView: React.FC<TranslatorViewProps> = ({
     setSpeakingMessageId(null);
 
     if (isOfflineMode) {
-      if (!currentPack) {
+      if (!currentPack && hasBackend) {
         setErrorMsg(
           `Sin conexión: descarga primero el paquete de ${LANGUAGES[patientLang].nameEs} en la pestaña Idiomas.`
         );
@@ -407,7 +482,7 @@ export const TranslatorView: React.FC<TranslatorViewProps> = ({
             text: m.originalText,
           }));
 
-          const res = await fetch('/api/voice-translate', {
+          const res = await fetch('./api/voice-translate', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -524,18 +599,21 @@ export const TranslatorView: React.FC<TranslatorViewProps> = ({
             })}
           </div>
 
-          <button
-            type="button"
-            onClick={onNewSession}
-            className="min-h-[40px] px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-xs font-medium flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Nueva consulta</span>
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            <PWAInstallButton variant="compact" />
+            <button
+              type="button"
+              onClick={onNewSession}
+              className="min-h-[40px] px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-xs font-medium flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Nueva consulta</span>
+            </button>
+          </div>
         </div>
 
         {/* Offline status notice when pack is missing */}
-        {isOfflineMode && !isCurrentLangDownloaded && (
+        {isOfflineMode && hasBackend && !isCurrentLangDownloaded && (
           <div className="shrink-0 px-4 py-2.5 bg-amber-50 border-b border-amber-200 flex items-center justify-between gap-3 text-xs text-amber-950">
             <div className="flex items-center gap-2">
               <WifiOff className="w-4 h-4 text-amber-700 shrink-0" />

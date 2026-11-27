@@ -160,6 +160,82 @@ export interface OfflineTranslationResult {
   suggestions: Array<{ es: string; target: string; transliteration?: string }>;
 }
 
+export function tryInstantLocalMatch(params: {
+  text: string;
+  sourceLang: LanguageCode | 'auto';
+  preferredPatientLang: PatientLanguageCode;
+  speakerHint?: SpeakerRole;
+  pack?: OfflineLanguagePack;
+}): OfflineTranslationResult | null {
+  const { text, sourceLang, preferredPatientLang, speakerHint, pack } = params;
+  if (!pack) return null;
+
+  const detectedLanguage: LanguageCode =
+    sourceLang === 'auto' ? detectLanguageLocally(text, preferredPatientLang) : sourceLang;
+  const isSpanishInput = detectedLanguage === 'es';
+  const targetLanguage: LanguageCode = isSpanishInput ? preferredPatientLang : 'es';
+  const speakerRole: SpeakerRole =
+    speakerHint || (isSpanishInput ? 'matrona' : 'paciente');
+
+  const normInput = normalizeText(text);
+  const inputTokens = tokenize(text);
+  if (!normInput) return null;
+
+  for (const p of pack.phrases) {
+    const candidateText = isSpanishInput ? p.es : `${p.target} ${p.transliteration || ''}`;
+    const normCand = normalizeText(candidateText);
+    if (normCand === normInput || jaccardSimilarity(inputTokens, tokenize(candidateText)) >= 0.9) {
+      return {
+        detectedLanguage,
+        targetLanguage,
+        speakerRole,
+        originalText: text,
+        translatedText: isSpanishInput ? p.target : p.es,
+        transliteration: isSpanishInput ? p.transliteration : undefined,
+        clinicalNote: 'Traducción instantánea desde diccionario local.',
+        matchType: 'exact',
+        suggestions: [],
+      };
+    }
+  }
+
+  // Also check 1-2 word clinical glossary exact match for instant speed
+  if (inputTokens.length <= 2) {
+    for (const entry of pack.glossary) {
+      const esNorm = normalizeText(entry.es);
+      const tgtNorm = normalizeText(entry.target);
+      const trNorm = entry.transliteration ? normalizeText(entry.transliteration) : '';
+      if (isSpanishInput && esNorm === normInput) {
+        return {
+          detectedLanguage,
+          targetLanguage,
+          speakerRole,
+          originalText: text,
+          translatedText: entry.target,
+          transliteration: entry.transliteration,
+          clinicalNote: 'Término clínico del diccionario local.',
+          matchType: 'exact',
+          suggestions: [],
+        };
+      }
+      if (!isSpanishInput && (tgtNorm === normInput || (trNorm && trNorm === normInput))) {
+        return {
+          detectedLanguage,
+          targetLanguage,
+          speakerRole,
+          originalText: text,
+          translatedText: entry.es,
+          clinicalNote: 'Término clínico del diccionario local.',
+          matchType: 'exact',
+          suggestions: [],
+        };
+      }
+    }
+  }
+
+  return null;
+}
+
 export function translateOfflineWithPack(params: {
   text: string;
   sourceLang: LanguageCode | 'auto';
