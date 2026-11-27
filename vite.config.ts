@@ -20,6 +20,8 @@ export default defineConfig(({command}) => {
           'pwa-192x192.png',
           'pwa-512x512.png',
           'pwa-maskable-512x512.png',
+          'assets/aistudio/logo-ivimoca_6074b254.png',
+          'assets/aistudio/MatronaVoz_52480795.jpeg',
         ],
         manifest: {
           id: './',
@@ -55,7 +57,7 @@ export default defineConfig(({command}) => {
           ],
         },
         workbox: {
-          globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
+          globPatterns: ['**/*.{js,css,html,ico,png,jpeg,jpg,svg,woff,woff2}'],
           runtimeCaching: [
             {
               urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,

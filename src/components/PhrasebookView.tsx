@@ -8,6 +8,7 @@ import {
 } from '../data/clinicalData.ts';
 import type { ClinicalPhrase, PatientLanguageCode, PhraseCategory } from '../types/translator.ts';
 import { speakTranslation, stopSpeaking } from '../utils/speech.ts';
+import { Footer } from './Footer.tsx';
 import { FullscreenDisplayModal } from './FullscreenDisplayModal.tsx';
 
 interface PhrasebookViewProps {
@@ -217,6 +218,7 @@ export const PhrasebookView: React.FC<PhrasebookViewProps> = ({
           </div>
         )}
       </div>
+      <Footer className="lg:hidden mt-4" />
 
       {fullscreenPhrase && (
         <FullscreenDisplayModal

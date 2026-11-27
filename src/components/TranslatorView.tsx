@@ -41,6 +41,7 @@ import {
   startWebSpeechRecognition,
   stopSpeaking,
 } from '../utils/speech.ts';
+import { Footer } from './Footer.tsx';
 import { FullscreenDisplayModal } from './FullscreenDisplayModal.tsx';
 import { PWAInstallButton } from './PWAInstallButton.tsx';
 
@@ -824,6 +825,7 @@ export const TranslatorView: React.FC<TranslatorViewProps> = ({
               <div ref={messagesEndRef} />
             </div>
           )}
+          <Footer className="lg:hidden rounded-2xl mt-4 overflow-hidden" />
         </div>
 
         {/* Error Toast Banner */}

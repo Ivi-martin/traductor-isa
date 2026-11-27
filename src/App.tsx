@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Footer } from './components/Footer.tsx';
 import { HistoryView } from './components/HistoryView.tsx';
 import { MobileBottomNav } from './components/MobileBottomNav.tsx';
 import { OfflineLanguagesView } from './components/OfflineLanguagesView.tsx';
 import { PhrasebookView } from './components/PhrasebookView.tsx';
 import { TopBar, type ActiveTab } from './components/TopBar.tsx';
 import { TranslatorView } from './components/TranslatorView.tsx';
+import { WelcomeScreen } from './components/WelcomeScreen.tsx';
 import { buildOfflinePack, LANGUAGES } from './data/clinicalData.ts';
 import { useOnlineStatus } from './hooks/useOnlineStatus.ts';
 import type {
@@ -47,6 +49,7 @@ export default function App() {
   const isNetworkOnline = useOnlineStatus();
 
   const [activeTab, setActiveTab] = useState<ActiveTab>('traducir');
+  const [showWelcome, setShowWelcome] = useState<boolean>(true);
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
   const [offlinePacks, setOfflinePacks] = useState<
     Record<PatientLanguageCode, OfflineLanguagePack>
@@ -272,6 +275,10 @@ export default function App() {
     );
   }
 
+  if (showWelcome) {
+    return <WelcomeScreen onEnterApp={() => setShowWelcome(false)} />;
+  }
+
   return (
     <div className="h-[100dvh] flex flex-col bg-[#F7F8FA] text-slate-900 overflow-hidden">
       <TopBar
@@ -338,6 +345,8 @@ export default function App() {
         onSelectTab={setActiveTab}
         downloadedCount={downloadedCount}
       />
+
+      <Footer className="hidden lg:flex shrink-0" />
     </div>
   );
 }

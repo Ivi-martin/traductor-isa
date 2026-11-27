@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { ChevronRight, Edit3, MessageSquare, Plus, Search, Trash2, Check, X } from 'lucide-react';
 import { LANGUAGES } from '../data/clinicalData.ts';
 import type { ConversationSession } from '../types/translator.ts';
+import { Footer } from './Footer.tsx';
 
 interface HistoryViewProps {
   sessions: ConversationSession[];
@@ -225,6 +226,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
           </div>
         )}
       </div>
+      <Footer className="lg:hidden mt-4" />
     </div>
   );
 };

@@ -18,6 +18,7 @@ import type {
   OfflineLanguagePack,
   PatientLanguageCode,
 } from '../types/translator.ts';
+import { Footer } from './Footer.tsx';
 import { PWAInstallButton } from './PWAInstallButton.tsx';
 
 interface OfflineLanguagesViewProps {
@@ -319,6 +320,7 @@ export const OfflineLanguagesView: React.FC<OfflineLanguagesViewProps> = ({
           </div>
         </section>
       </div>
+      <Footer className="lg:hidden mt-4" />
     </div>
   );
 };
